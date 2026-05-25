@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Order Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        input[type="text"], textarea, select { text-transform: uppercase; }
+        .tab-active { border-color: #4f46e5; color: #4f46e5; border-bottom-width: 2px; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-lg">
+                    <i class="fa-solid fa-book-bookmark text-xl"></i>
+                </div>
+                <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">ORDER ENGINE - BY BASITH PARAVOOR</span>
+            </div>
+            <div class="flex space-x-1 border-b border-slate-100" id="tabs">
+                <button onclick="switchTab('order-entry')" id="tab-order-entry" class="px-4 py-2 font-medium text-sm transition-all tab-active">New Order</button>
+                <button onclick="switchTab('data-management')" id="tab-data-management" class="px-4 py-2 font-medium text-sm text-slate-500 transition-all hover:text-slate-700">Orders Dashboard</button>
+                <button onclick="switchTab('csv-feed')" id="tab-csv-feed" class="px-4 py-2 font-medium text-sm text-slate-500 transition-all hover:text-slate-700">Bulk CSV Feed</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <section id="sect-order-entry" class="space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <div class="border-b border-slate-100 pb-4 mb-6">
+                    <h2 class="text-lg font-semibold text-slate-900">Book Order Dispatch Form</h2>
+                    <p class="text-sm text-slate-500">All text fields automatically enforce uppercase. Required entries marked with *</p>
+                </div>
+
+                <form id="orderForm" onsubmit="saveOrder(event)" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Order Date (Auto)</label>
+                            <input type="text" id="orderDate" readonly class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 font-medium text-slate-700 outline-none">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Customer Name *</label>
+                            <input type="text" id="customerName" required placeholder="JOHN DOE" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">House Name & Place *</label>
+                            <input type="text" id="houseAndPlace" required placeholder="ROOM NO 4B, KERALA APPTS" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Post Office *</label>
+                            <input type="text" id="postOffice" required placeholder="CENTRAL P.O." class="w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">State *</label>
+                            <select id="stateSelect" required onchange="populateDistricts()" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-sm font-medium">
+                                <option value="">SELECT STATE</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">District *</label>
+                            <select id="districtSelect" required class="w-full border border-slate-200 rounded-lg px-4 py-2.5 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-sm font-medium">
+                                <option value="">SELECT STATE FIRST</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Pincode *</label>
+                            <input type="text" id="pincode" required pattern="[0-9]{6}" maxlength="6" placeholder="600001" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all font-mono">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Phone Number *</label>
+                            <input type="text" id="phoneNumber" required pattern="[0-9]{10,12}" placeholder="9876543210" oninput="handlePhoneSync()" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all font-mono">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500">WhatsApp Number *</label>
+                                <label class="flex items-center space-x-1.5 text-xs text-indigo-600 font-medium cursor-pointer select-none">
+                                    <input type="checkbox" id="sameAsPhone" onchange="toggleWhatsAppSync()" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span>SAME AS PHONE</span>
+                                </label>
+                            </div>
+                            <input type="text" id="whatsappNumber" required pattern="[0-9]{10,12}" placeholder="9876543210" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all font-mono">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Quantity *</label>
+                            <input type="number" id="quantity" required min="1" value="1" oninput="calculateAmount()" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Total Amount (₹499/pc)</label>
+                            <input type="text" id="paymentAmount" readonly class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 font-bold text-slate-700 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Payment Status *</label>
+                            <select id="paymentStatus" required onchange="togglePaymentMode()" class="w-full border border-slate-200 rounded-lg px-4 py-2.5 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-sm font-medium">
+                                <option value="PENDING">PENDING</option>
+                                <option value="PAID">PAID</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Payment Mode</label>
+                            <select id="paymentMode" disabled class="w-full border border-slate-200 rounded-lg px-4 py-2.5 bg-slate-50 text-slate-400 outline-none transition-all text-sm font-medium">
+                                <option value="">SELECT MODE</option>
+                                <option value="UPI">UPI</option>
+                                <option value="BANK TRANSFER">BANK TRANSFER</option>
+                                <option value="CASH">CASH</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Delivery Mode *</label>
+                            <select id="deliveryMode" required class="w-full border border-slate-200 rounded-lg px-4 py-2.5 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-sm font-medium">
+                                <option value="SHIPPING">SHIPPING</option>
+                                <option value="DIRECT BY HAND">DIRECT BY HAND</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 flex justify-end">
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-8 py-3 rounded-xl shadow-md transition-all flex items-center space-x-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span>COMMIT ORDER RECORD</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section id="sect-data-management" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div class="md:col-span-2 relative">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Global Search</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
+                            <input type="text" id="searchBar" oninput="renderTable()" placeholder="SEARCH ANY FIELD..." class="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Filter Payment Status</label>
+                        <select id="filterPayment" onchange="renderTable()" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 bg-white outline-none">
+                            <option value="ALL">ALL PAYMENTS</option>
+                            <option value="PAID">PAID Only</option>
+                            <option value="PENDING">PENDING Only</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Filter Shipping Status</label>
+                        <select id="filterShipping" onchange="renderTable()" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 bg-white outline-none">
+                            <option value="ALL">ALL SHIPPING STATUSES</option>
+                            <option value="NOT APPLICABLE">NOT APPLICABLE</option>
+                            <option value="ORDER PLACED">ORDER PLACED</option>
+                            <option value="IN TRANSIT">IN TRANSIT</option>
+                            <option value="DELIVERED">DELIVERED</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mt-6 pt-6 border-t border-slate-100 flex flex-wrap gap-3 items-center justify-between">
+                    <div class="flex items-center space-x-2 text-sm text-slate-500">
+                        <i class="fa-solid fa-sliders text-indigo-500"></i>
+                        <span>Select preferred file type for instant ledger conversion:</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportData('csv')" class="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-sm font-semibold px-4 py-2.5 rounded-xl transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-file-csv text-base"></i>
+                            <span>DOWNLOAD CSV</span>
+                        </button>
+                        <button onclick="exportData('pdf')" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-sm font-semibold px-4 py-2.5 rounded-xl transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-file-pdf text-base"></i>
+                            <span>DOWNLOAD PREMIUM PDF</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs font-semibold uppercase tracking-wider">
+                                <th class="px-6 py-4">UID / Date</th>
+                                <th class="px-6 py-4">Customer Details</th>
+                                <th class="px-6 py-4">Address & Route</th>
+                                <th class="px-6 py-4 text-center">Qty</th>
+                                <th class="px-6 py-4">Financials</th>
+                                <th class="px-6 py-4">Delivery & Tracking</th>
+                                <th class="px-6 py-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderTableBody" class="divide-y divide-slate-100 text-sm">
+                            </tbody>
+                    </table>
+                </div>
+                <div id="emptyState" class="hidden p-12 text-center text-slate-400 space-y-2">
+                    <i class="fa-solid fa-folder-open text-4xl text-slate-300"></i>
+                    <p class="text-base font-medium">No order files match the chosen system state criteria.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="sect-csv-feed" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 max-w-2xl mx-auto">
+                <div class="text-center space-y-3 mb-8">
+                    <div class="mx-auto bg-indigo-50 text-indigo-600 w-12 h-12 rounded-full flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-file-import"></i>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900">Bulk CSV Processing Engine</h2>
+                    <p class="text-sm text-slate-500 max-w-md mx-auto">Upload large sets of entries simultaneously. Ensure your structured schema strictly reflects our system definitions.</p>
+                </div>
+
+                <div class="space-y-6">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <i class="fa-solid fa-file-circle-check text-2xl text-emerald-600"></i>
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-800">System Template File</h4>
+                                <p class="text-xs text-slate-500">Includes correctly indexed system header maps.</p>
+                            </div>
+                        </div>
+                        <button onclick="downloadCSVTemplate()" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg shadow-sm transition-all flex items-center space-x-1">
+                            <i class="fa-solid fa-download"></i>
+                            <span>GET TEMPLATE</span>
+                        </button>
+                    </div>
+
+                    <div class="border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center hover:border-indigo-500 transition-all bg-slate-50/50 group relative">
+                        <input type="file" id="csvFileInput" accept=".csv" onchange="processCSVUpload()" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                        <div class="space-y-2 pointer-events-none">
+                            <i class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 group-hover:text-indigo-500 transition-all"></i>
+                            <p class="text-sm font-medium text-slate-700">Drop your system configuration CSV here or <span class="text-indigo-600">browse local files</span></p>
+                            <p class="text-xs text-slate-400">Accepted file format parameter extension: .csv</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-4 mt-12 text-center text-xs font-semibold uppercase tracking-widest text-slate-400">
+        COPYRIGHTS TO CLUBAD &copy; 2026. DEVELOPED BY BASITH PARAVOOR.
+    </footer>
+
+    <script>
+        // COMPLETE ALL INDIA GEOGRAPHIC MAP MATRIX (28 States & 8 Union Territories)
+        const IndiaGeographicMap = {
+            "ANDHRA PRADESH": ["ANANTAPUR", "CHITTOOR", "EAST GODAVARI", "GUNTUR", "KRISHNA", "KURNOOL", "PRAKASAM", "SRIKAKULAM", "SRI POTTI SRIRAMULU NELLORE", "VISAKHAPATNAM", "VIZIANAGARAM", "WEST GODAVARI", "YSR KADAPA"],
+            "ARUNACHAL PRADESH": ["ANJAW", "CHANGALANG", "DIBANG VALLEY", "EAST KAMENG", "EAST SIANG", "KAMLE", "KRA DAADI", "KURUNG KUMEY", "LEPA RADA", "LOHIT", "LONGDING", "LOWER DIBANG VALLEY", "LOWER SIANG", "LOWER SUBANSIRI", "NAMSAI", "PAKKE KESSANG", "PAPUM PARE", "SHI YOMI", "SIANG", "TAWANG", "TIRAP", "UPPER SIANG", "UPPER SUBANSIRI", "WEST KAMENG", "WEST SIANG"],
+            "ASSAM": ["BAKSA", "BARPETA", "BISWANATH", "BONGAIGAON", "CACHAR", "CHARAIDEO", "CHIRANG", "DARRANG", "DHEMAJI", "DHUBRI", "DIBRUGARH", "DIMA HASAO", "GOALPARA", "GOLAGHAT", "HAILAKANDI", "HOJAI", "JORHAT", "KAMRUP", "KAMRUP METROPOLITAN", "KARBI ANGLONG", "KARIMGANJ", "KOKRAJHAR", "LAKHIMPUR", "MAJULI", "MORIGAON", "NAGAON", "NALBARI", "SIMA", "SIVASAGAR", "SONITPUR", "SOUTH SALMARA-MANKACHAR", "TINSUKIA", "UDALGURI", "WEST KARBI ANGLONG"],
+            "BIHAR": ["ARARIA", "ARWAL", "AURANGABAD", "BANKA", "BEGUSARAI", "BHAGALPUR", "BHOJPUR", "BUXAR", "DARBHANGA", "EAST CHAMPARAN", "GAYA", "GOPALGANJ", "JAMUI", "JEHANABAD", "KAIMUR", "KATIHAR", "KHAGARIA", "KISHANGANJ", "LAKHISARAI", "MADHEPURA", "MADHUBANI", "MUNGER", "MUZAFFARPUR", "NALANDA", "NAWADA", "PATNA", "PURNIA", "ROHTAS", "SAHARSA", "SAMASTIPUR", "SARAN", "SHEIKHPURA", "SHEOHAR", "SITAMARHI", "SIWAN", "SUPAUL", "VAISHALI", "WEST CHAMPARAN"],
+            "CHHATTISGARH": ["BALOD", "BALODA BAZAR", "BALRAMPUR", "BASTAR", "BEMETARA", "BIJAPUR", "BILASPUR", "DANTEWADA", "DHAMTARI", "DURG", "GARIABAND", "JANJGIR-CHAMPA", "JASHPUR", "KABIRDHAM", "KANKER", "KONDAGAON", "KORBA", "KOREA", "MAHASAMUND", "MUNGELI", "NARAYANPUR", "RAIGARH", "RAIPUR", "RAJNANDGAON", "SUKMA", "SURAJPUR", "SURGUJA"],
+            "GOA": ["NORTH GOA", "SOUTH GOA"],
+            "GUJARAT": ["AHMEDABAD", "AMRELI", "ANAND", "ARAVALLI", "BANASKANTHA", "BHARUCH", "BHAVNAGAR", "BOTAD", "CHHOTA UDEPUR", "DAHOD", "DANGS", "DEVBHUMI DWARKA", "GANDHINAGAR", "GIR SOMNATH", "JAMNAGAR", "JUNAGADH", "KUTCH", "KHEDA", "MAHISAGAR", "MEHSANA", "MORBI", "NARMADA", "NAVSARI", "PANCHMAHAL", "PATAN", "PORBANDAR", "RAJKOT", "SABARKANTHA", "SURAT", "SURENDRANAGAR", "TAPI", "VADODARA", "VALSAD"],
+            "HARYANA": ["AMBALA", "BHIWANI", "CHARKHI DADRI", "FARIDABAD", "FATEHABAD", "GURUGRAM", "HISAR", "JHAJJAR", "JIND", "KAITHAL", "KARNAL", "MAHENDRAGARH", "NUH", "PALWAL", "PANCHKULA", "PANIPAT", "REWARI", "ROHTAK", "SIRSA", "SONIPAT", "YAMUNANAGAR"],
+            "HIMACHAL PRADESH": ["BILASPUR", "CHAMBA", "HAMIRPUR", "KANGRA", "KINNAUR", "KULLU", "LAHAUL AND SPITI", "MANDI", "SHIMLA", "SIRMAUR", "SOLAN", "UNA"],
+            "JHARKHAND": ["BOKARO", "CHATRA", "DEOGHAR", "DHANBAD", "DUMKA", "EAST SINGHBHUM", "GARHWA", "GIRIDIH", "GODDA", "GUMLA", "HAZARIBAGH", "JAMTARA", "KHUNTI", "KODERMA", "LATEHAR", "LOHARDAGA", "PAKUR", "PALAMU", "RAMGARH", "RANCHI", "SAHIBGANJ", "SERAIKELA KHARSAWAN", "SIMDEGA", "WEST SINGHBHUM"],
+            "KARNATAKA": ["BAGALKOTE", "BALLARI", "BELAGAVI", "BENGALURU RURAL", "BENGALURU URBAN", "BIDAR", "CHAMARAJANAGAR", "CHIKKABALLAPUR", "CHIKKAMAGALURU", "CHITRADURGA", "DAKSHINA KANNADA", "DAVANAGERE", "DHARWAD", "GADAG", "HASSAN", "HAVERI", "KALABURAGI", "KODAGU", "KOLAR", "KOPPAL", "MANDYA", "MYSURU", "RAICHUR", "RAMANAGARA", "SHIVAMOGGA", "TUMAKURU", "UDUPI", "UTTARA KANNADA", "VIJAYAPURA", "YADGIR"],
+            "KERALA": ["ALAPPUZHA", "ERNAKULAM", "IDUKKI", "KANNUR", "KASARAGOD", "KOLLAM", "KOTTAYAM", "KOZHIKODE", "MALAPPURAM", "PALAKKAD", "PATHANAMTHITTA", "THIRUVANANTHAPURAM", "THRISSUR", "WAYANAD"],
+            "MADHYA PRADESH": ["AGAR MALWA", "ALIRAJPUR", "ANUPPUR", "ASHOKNAGAR", "BALAGHAT", "BARWANI", "BETUL", "BHIND", "BHOPAL", "BURHANPUR", "CHHATARPUR", "CHHINDWARA", "DAMOH", "DATIA", "DEWAS", "DHAR", "DINDORI", "GUNA", "GWALIOR", "HARDA", "HOSHANGABAD", "INDORE", "JABALPUR", "JHABUA", "KATNI", "KHANDWA", "KHARGONE", "MANDLA", "MANDSAUR", "MORENA", "NARSINGHPUR", "NEEMUCH", "PANNA", "RAISEN", "RAJGARH", "RATLAM", "REWA", "SAGAR", "SATNA", "SEHORE", "SEONI", "SHAHDOL", "SHAJAPUR", "SHEOPUR", "SHIVPURI", "SIDHI", "SINGRAULI", "TIKAMGARH", "UJJAIN", "UMARIA", "VIDISHA"],
+            "MAHARASHTRA": ["AHMEDNAGAR", "AKOLA", "AMRAVATI", "AURANGABAD", "BHANDARA", "BEED", "BULDHANA", "CHANDRAPUR", "DHULE", "GADCHIROLI", "GONDIRA", "HINGOLI", "JALGAON", "JALNA", "KOLHAPUR", "LATUR", "MUMBAI CITY", "MUMBAI SUBURBAN", "NAGPUR", "NANDED", "NANDURBAR", "NASHIK", "OSMANABAD", "PALGHAR", "PARBHANI", "PUNE", "RAIGAD", "RATNAGIRI", "SANGLI", "SATARA", "SINDHUDURG", "SOLAPUR", "THANE", "WARDHA", "WASHIM", "YAVATMAL"],
+            "MANIPUR": ["BISHNUPUR", "CHANDEL", "CHURACHANDPUR", "IMPHAL EAST", "IMPHAL WEST", "JIRIBAM", "KAKCHING", "KAMJONG", "KANGPOKPI", "NONEY", "PHERZAWL", "SENAPATI", "TAMENGLONG", "TENGNOUPAL", "THOUBAL", "UKHRUL"],
+            "MEGHALAYA": ["EAST GARO HILLS", "EAST JAINTIA HILLS", "EAST KHASI HILLS", "NORTH GARO HILLS", "RI BHOI", "SOUTH GARO HILLS", "SOUTH WEST GARO HILLS", "SOUTH WEST KHASI HILLS", "WEST GARO HILLS", "WEST JAINTIA HILLS", "WEST KHASI HILLS"],
+            "MIZORAM": ["AIZAWL", "CHAMPHAI", "HNAHTHIAL", "KAWRPUIH", "KOLASIB", "LAWNGTLAI", "LUNGLEI", "MAMIT", "SAIHA", "SAITUAL", "SERCHHIP"],
+            "NAGALAND": ["DIMAPUR", "KIPHIRE", "KOHIMA", "LONGLENG", "MOKOKCHUNG", "MON", "PEREN", "PHEK", "TUENSANG", "WOKHA", "ZUNHEBOTO"],
+            "ODISHA": ["ANGUL", "BALANGIR", "BALASORE", "BARGARH", "BHADRAK", "BOUDH", "CUTTACK", "DEOGARH", "DHENKANAL", "GAJAPATI", "GANJAM", "JAGATSINGHPUR", "JAJPUR", "JHARSUGUDA", "KALAHANDI", "KANDHAMAL", "KENDRAPARA", "KEONJHAR", "KHORDHA", "KORAPUT", "MALKANGIRI", "MAYURBHANJ", "NABARANGPUR", "NAYAGARH", "NUAPADA", "PURI", "RAYAGADA", "SAMBALPUR", "SONEPUR", "SUNDARGARH"],
+            "PUNJAB": ["AMRITSAR", "BARNALA", "BATHINDA", "FARIDKOT", "FATEHGARH SAHIB", "FAZILKA", "FIROZPUR", "GURDASPUR", "HOSHIARPUR", "JALANDHAR", "KAPURTHALA", "LUDHIANA", "MANSA", "MOGA", "MUKTSAR", "PATHANKOT", "PATIALA", "RUPNAGAR", "SAHIBZADA AJIT SINGH NAGAR", "SANGRUR", "SHAHID BHAGAT SINGH NAGAR", "TARN TARAN"],
+            "RAJASTHAN": ["AJMER", "ALWAR", "BANSWARA", "BARAN", "BARMER", "BHARATPUR", "BHILWARA", "BIKANER", "BUNDI", "CHITTORGARH", "CHURU", "DAUSA", "DHOLPUR", "DUNGARPUR", "HANUMANGARH", "JAIPUR", "JAISALMER", "JALORE", "JHALAWAR", "JHUNJHUNU", "JODHPUR", "KARAULI", "KOTA", "NAGAUR", "PALI", "PRATAPGARH", "RAJSAMAND", "SAWAI MADHOPUR", "SIKAR", "SIROHI", "SRI GANGANAGAR", "TONK", "UDAIPUR"],
+            "SIKKIM": ["EAST SIKKIM", "NORTH SIKKIM", "SOUTH SIKKIM", "WEST SIKKIM"],
+            "TAMIL NADU": ["ARIYALUR", "CHENNAI", "COIMBATORE", "CUDDALORE", "DHARMAPURI", "DINDIGUL", "ERODE", "KALLAKURICHI", "KANCHIPURAM", "KANYAKUMARI", "KARUR", "KRISHNAGIRI", "MADURAI", "NAGAPATTINAM", "NAMAKKAL", "NILGIRIS", "PERAMBALUR", "PUDUKKOTTAI", "RAMANATHAPURAM", "RANIPET", "SALEM", "SIVAGANGA", "TENKASI", "THANJAVUR", "THENI", "THOOTHUKUDI", "TIRUCHIRAPPALLI", "TIRUNELVELI", "TIRUPATHUR", "TIRUPPUR", "TIRUVALLUR", "TIRUVANNAMALAI", "TIRUVARUR", "VELLORE", "VILUPPURAM", "VIRUDHUNAGAR"],
+            "TELANGANA": ["ADILABAD", "BHADRADRI KOTHAGUDEM", "HYDERABAD", "JAGTIAL", "JANGAON", "JAYASHANKAR BHUPALPALLY", "JOGULAMBA GADWAL", "KAMAREDDY", "KHAMMAM", "KOMARAM BHEEM ASIFABAD", "MAHABUBABAD", "MAHABUBNAGAR", "MANCHERIAL", "MEDAK", "MEDCHAL-MALKAJGIRI", "MULUGU", "NAGARKURNOOL", "NALGONDA", "NARAYANPET", "NIRMAL", "NIZAMABAD", "PEDDAPALLI", "RAJANNA SIRCILLA", "RANGAREDDY", "SANGAREDDY", "SIDDIPET", "SURYAPET", "VIKARABAD", "WANAPARTHY", "WARANGAL RURAL", "WARANGAL URBAN", "YADADRI BHUVANAGIRI"],
+            "TRIPURA": ["DHALAI", "GOMATI", "KHOWAI", "NORTH TRIPURA", "SEPAHIJALA", "SOUTH TRIPURA", "UNAKOTI", "WEST TRIPURA"],
+            "UTTAR PRADESH": ["AGRA", "ALIGARH", "ALLAHABAD", "AMBEDKAR NAGAR", "AMETHI", "AMROHA", "AURAIYA", "AZAMGARH", "BAGHPAT", "BAHRAICH", "BALLIA", "BALRAMPUR", "BANDA", "BARABANKI", "BAREILLY", "BASTI", "BHADOHI", "BIJNOR", "BUDAUN", "BULANDSHAHR", "CHANDEULI", "CHITRAKOOT", "DEORIA", "ETAH", "ETAWAH", "FAIZABAD", "FARRUKHABAD", "FATEHPUR", "FIROZABAD", "GAUTAM BUDDHA NAGAR", "GHAZIABAD", "GHAZIPUR", "GONDA", "GORAKHPUR", "HAMIRPUR", "HAPUR", "HARDOI", "HATHRAS", "JALAUN", "JAUNPUR", "JHANSI", "KANNAUJ", "KANPUR DEHAT", "KANPUR NAGAR", "KASGANJ", "KAUSHAMBI", "KHERI", "KUSHINAGAR", "LALITPUR", "LUCKNOW", "MAHARAJGANJ", "MAHOBA", "MAINPURI", "MATHURA", "MAU", "MEERUT", "MIRZAPUR", "MORADABAD", "MUZAFFARNAGAR", "PILIBHIT", "PRATAPGARH", "RAE BARELI", "RAMPUR", "SAHARANPUR", "SAMBHAL", "SANT KABIR NAGAR", "SHAHJAHANPUR", "SHAMLI", "SHRAVASTI", "SIDDHARTHNAGAR", "SITAPUR", "SONBHADRA", "SULTANPUR", "UNNAO", "VARANASI"],
+            "UTTARAKHAND": ["ALMORA", "BAGESHWAR", "CHAMOLI", "CHAMPAWAT", "DEHRADUN", "HARIDWAR", "NAINITAL", "PAURI GARHWAL", "PITHORAGARH", "RUDRAPRAYAG", "TEHRI GARHWAL", "UDHAM SINGH NAGAR", "UTTARKASHI"],
+            "WEST BENGAL": ["ALIPURDUAR", "BANKURA", "BIRBHUM", "COOCH BEHAR", "DAKSHIN DINANJPUR", "DARJEELING", "HOOGHLY", "HOWRAH", "JALPAIGURI", "JHARGRAM", "KALIMPONG", "KOLKATA", "MALDA", "MURSHIDABAD", "NADIA", "NORTH 24 PARGANAS", "PASCHIM BARDHAMAN", "PASCHIM MEDINIPUR", "PURBA BARDHAMAN", "PURBA MEDINIPUR", "PURULIA", "SOUTH 24 PARGANAS", "UTTAR DINANJPUR"],
+            "ANDAMAN AND NICOBAR ISLANDS": ["NICOBAR", "NORTH AND MIDDLE ANDAMAN", "SOUTH ANDAMAN"],
+            "CHANDIGARH": ["CHANDIGARH"],
+            "DADRA AND NAGAR HAVELI AND DAMAN AND DIU": ["DADRA AND NAGAR HAVELI", "DAMAN", "DIU"],
+            "DELHI": ["CENTRAL DELHI", "EAST DELHI", "NEW DELHI", "NORTH DELHI", "NORTH EAST DELHI", "NORTH WEST DELHI", "SHAHDARA", "SOUTH DELHI", "SOUTH EAST DELHI", "SOUTH WEST DELHI", "WEST DELHI"],
+            "JAMMU AND KASHMIR": ["ANANTNAG", "BANDIPORE", "BARAMULLA", "BUDGAM", "DODA", "GANDERBAL", "JAMMU", "KATHUA", "KISHTWAR", "KULGAM", "KUPWARA", "POONCH", "PULWAMA", "RAJOURI", "RAMBAN", "REASI", "SAMBA", "SHOPIAN", "SRINAGAR", "UDHAMPUR"],
+            "LADAKH": ["KARGIL", "LEH"],
+            "LAKSHADWEEP": ["LAKSHADWEEP"],
+            "PUDUCHERRY": ["KARAIKAL", "MAHE", "PUDUCHERRY", "YANAM"]
+        };
+
+        // Load or initialize DB Context from browser local storage space
+        let BookOrdersDB = JSON.parse(localStorage.getItem('BookOrdersDB')) || [];
+
+        // Application State Management initialization hook
+        document.addEventListener("DOMContentLoaded", () => {
+            initSystemTimestamp();
+            buildGeoDropdowns();
+            renderTable();
+        });
+
+        function initSystemTimestamp() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            document.getElementById('orderDate').value = `${year}-${month}-${day}`;
+        }
+
+        function buildGeoDropdowns() {
+            const stateSelect = document.getElementById('stateSelect');
+            stateSelect.innerHTML = '<option value="">SELECT STATE</option>';
+            
+            // Sort states alphabetically for cleaner experience
+            const sortedStates = Object.keys(IndiaGeographicMap).sort();
+            
+            sortedStates.forEach(state => {
+                let opt = document.createElement('option');
+                opt.value = state;
+                opt.textContent = state;
+                stateSelect.appendChild(opt);
+            });
+        }
+
+        function populateDistricts() {
+            const state = document.getElementById('stateSelect').value;
+            const distSelect = document.getElementById('districtSelect');
+            distSelect.innerHTML = '<option value="">SELECT DISTRICT</option>';
+            
+            if(state && IndiaGeographicMap[state]) {
+                // Sort districts alphabetically
+                const sortedDistricts = IndiaGeographicMap[state].sort();
+                sortedDistricts.forEach(dist => {
+                    let opt = document.createElement('option');
+                    opt.value = dist;
+                    opt.textContent = dist;
+                    distSelect.appendChild(opt);
+                });
+            } else {
+                distSelect.innerHTML = '<option value="">SELECT STATE FIRST</option>';
+            }
+        }
+
+        function calculateAmount() {
+            const qty = parseInt(document.getElementById('quantity').value) || 0;
+            document.getElementById('paymentAmount').value = qty * 499;
+        }
+        
+        // Force calculation on setup
+        calculateAmount();
+
+        function togglePaymentMode() {
+            const status = document.getElementById('paymentStatus').value;
+            const mode = document.getElementById('paymentMode');
+            if (status === 'PAID') {
+                mode.removeAttribute('disabled');
+                mode.setAttribute('required', 'required');
+                mode.className = "w-full border border-slate-200 rounded-lg px-4 py-2.5 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-slate-800 text-sm font-medium";
+            } else {
+                mode.setAttribute('disabled', 'disabled');
+                mode.removeAttribute('required');
+                mode.value = "";
+                mode.className = "w-full border border-slate-200 rounded-lg px-4 py-2.5 bg-slate-50 text-slate-400 outline-none transition-all text-sm font-medium";
+            }
+        }
+
+        function handlePhoneSync() {
+            if(document.getElementById('sameAsPhone').checked) {
+                document.getElementById('whatsappNumber').value = document.getElementById('phoneNumber').value;
+            }
+        }
+
+        function toggleWhatsAppSync() {
+            const waField = document.getElementById('whatsappNumber');
+            if(document.getElementById('sameAsPhone').checked) {
+                waField.value = document.getElementById('phoneNumber').value;
+                waField.setAttribute('readonly', 'readonly');
+                waField.className = "w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-slate-500 outline-none font-mono";
+            } else {
+                waField.removeAttribute('readonly');
+                waField.className = "w-full border border-slate-200 rounded-lg px-4 py-2.5 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-slate-800 font-mono";
+            }
+        }
+
+        function switchTab(tabId) {
+            ['order-entry', 'data-management', 'csv-feed'].forEach(t => {
+                document.getElementById(`sect-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).className = "px-4 py-2 font-medium text-sm text-slate-500 transition-all hover:text-slate-700";
+            });
+            document.getElementById(`sect-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabId}`).className = "px-4 py-2 font-medium text-sm transition-all tab-active";
+        }
+
+        // SAVE INTERACTION FOR CONTROLLER ENTRIES
+        function saveOrder(e) {
+            e.preventDefault();
+            
+            const newOrder = {
+                id: 'ORD' + Date.now(),
+                date: document.getElementById('orderDate').value.toUpperCase(),
+                name: document.getElementById('customerName').value.toUpperCase(),
+                houseNamePlace: document.getElementById('houseAndPlace').value.toUpperCase(),
+                postOffice: document.getElementById('postOffice').value.toUpperCase(),
+                district: document.getElementById('districtSelect').value.toUpperCase(),
+                state: document.getElementById('stateSelect').value.toUpperCase(),
+                pincode: document.getElementById('pincode').value.toUpperCase(),
+                phone: document.getElementById('phoneNumber').value.toUpperCase(),
+                whatsapp: document.getElementById('whatsappNumber').value.toUpperCase(),
+                qty: parseInt(document.getElementById('quantity').value),
+                amount: parseFloat(document.getElementById('paymentAmount').value),
+                paymentStatus: document.getElementById('paymentStatus').value.toUpperCase(),
+                paymentMode: document.getElementById('paymentMode').value.toUpperCase() || 'N/A',
+                deliveryMode: document.getElementById('deliveryMode').value.toUpperCase(),
+                shippingStatus: document.getElementById('deliveryMode').value === 'SHIPPING' ? 'ORDER PLACED' : 'NOT APPLICABLE',
+                awb: ''
+            };
+
+            BookOrdersDB.push(newOrder);
+            localStorage.setItem('BookOrdersDB', JSON.stringify(BookOrdersDB));
+            
+            document.getElementById('orderForm').reset();
+            document.getElementById('sameAsPhone').checked = false;
+            toggleWhatsAppSync();
+            initSystemTimestamp();
+            calculateAmount();
+            togglePaymentMode();
+            renderTable();
+            
+            alert('ORDER DATABASE RECORD COMMITTED SUCCESSFULLY!');
+            switchTab('data-management');
+        }
+
+        // RENDER CENTRAL TABLE VIEWPORT
+        function renderTable() {
+            const tbody = document.getElementById('orderTableBody');
+            const empty = document.getElementById('emptyState');
+            const searchVal = document.getElementById('searchBar').value.toUpperCase();
+            const filterPay = document.getElementById('filterPayment').value;
+            const filterShip = document.getElementById('filterShipping').value;
+
+            tbody.innerHTML = '';
+
+            let filtered = BookOrdersDB.filter(order => {
+                const matchSearch = Object.values(order).some(val => String(val).toUpperCase().includes(searchVal));
+                const matchPay = filterPay === 'ALL' || order.paymentStatus === filterPay;
+                const matchShip = filterShip === 'ALL' || order.shippingStatus === filterShip;
+                return matchSearch && matchPay && matchShip;
+            });
+
+            if (filtered.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            } else {
+                empty.classList.add('hidden');
+            }
+
+            filtered.forEach(order => {
+                let tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+
+                let trackingUI = '';
+                if (order.deliveryMode === 'SHIPPING') {
+                    let inlineAction = '';
+                    if (order.shippingStatus === 'IN TRANSIT') {
+                        inlineAction = `
+                            <div class="mt-1 flex items-center space-x-1">
+                                <input type="text" placeholder="ADD AWB" value="${order.awb}" onchange="updateAWB('${order.id}', this.value)" class="text-xs border rounded px-1.5 py-0.5 bg-white text-slate-800 max-w-[110px] font-mono">
+                            </div>
+                        `;
+                    }
+                    
+                    let trackBtn = '';
+                    if (order.awb) {
+                        trackBtn = `
+                            <a href="https://shiprocket.co/tracking/${order.awb}" target="_blank" class="mt-1 inline-flex items-center space-x-1 text-xs bg-indigo-50 text-indigo-600 border border-indigo-200 rounded px-2 py-0.5 font-semibold uppercase hover:bg-indigo-100">
+                                <i class="fa-solid fa-location-crosshairs"></i> <span>Track</span>
+                            </a>
+                        `;
+                    }
+
+                    trackingUI = `
+                        <div class="space-y-1">
+                            <span class="text-xs px-2 py-0.5 rounded-full font-medium ${order.shippingStatus==='DELIVERED'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}">${order.shippingStatus}</span>
+                            <select onchange="updateShippingStatus('${order.id}', this.value)" class="block text-xs border rounded bg-white p-0.5 mt-1 font-medium">
+                                <option value="ORDER PLACED" ${order.shippingStatus==='ORDER PLACED'?'selected':''}>ORDER PLACED</option>
+                                <option value="IN TRANSIT" ${order.shippingStatus==='IN TRANSIT'?'selected':''}>IN TRANSIT</option>
+                                <option value="DELIVERED" ${order.shippingStatus==='DELIVERED'?'selected':''}>DELIVERED</option>
+                            </select>
+                            ${inlineAction}
+                            ${trackBtn}
+                        </div>
+                    `;
+                } else {
+                    trackingUI = `<span class="text-xs text-slate-400 font-medium">${order.deliveryMode}</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-mono text-xs whitespace-nowrap">
+                        <span class="font-bold text-slate-700">${order.id}</span><br>
+                        <span class="text-slate-400">${order.date}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="font-semibold text-slate-900">${order.name}</div>
+                        <div class="text-xs text-slate-500 font-medium font-mono">PH: ${order.phone} | WA: ${order.whatsapp}</div>
+                    </td>
+                    <td class="px-6 py-4 text-xs">
+                        <div class="text-slate-800 font-semibold">${order.houseNamePlace}</div>
+                        <div class="text-slate-500">${order.postOffice}, ${order.district}, ${order.state} - <span class="font-mono font-bold text-slate-700">${order.pincode}</span></div>
+                    </td>
+                    <td class="px-6 py-4 text-center font-bold text-slate-700">${order.qty}</td>
+                    <td class="px-6 py-4 text-xs">
+                        <div class="font-bold text-slate-800">₹${order.amount}</div>
+                        <div>
+                            <select onchange="updatePaymentStatus('${order.id}', this.value)" class="text-xs font-bold rounded bg-transparent border-none p-0 cursor-pointer ${order.paymentStatus==='PAID'?'text-emerald-600':'text-rose-500'}">
+                                <option value="PENDING" ${order.paymentStatus==='PENDING'?'selected':''}>PENDING</option>
+                                <option value="PAID" ${order.paymentStatus==='PAID'?'selected':''}>PAID</option>
+                            </select>
+                        </div>
+                        <div class="text-slate-400 text-[10px] font-bold">${order.paymentMode}</div>
+                    </td>
+                    <td class="px-6 py-4">${trackingUI}</td>
+                    <td class="px-6 py-4 text-right whitespace-nowrap">
+                        <button onclick="deleteOrder('${order.id}')" class="text-rose-500 hover:text-rose-700 p-2 transition-all" title="Delete Ledger Entry">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ENGINE INLINE DATA MODIFIERS
+        function updatePaymentStatus(id, targetStatus) {
+            let order = BookOrdersDB.find(o => o.id === id);
+            if(order) {
+                order.paymentStatus = targetStatus;
+                if(targetStatus === 'PAID') {
+                    let mode = prompt("ENTER PAYMENT MODE (UPI / BANK TRANSFER / CASH):", "UPI");
+                    order.paymentMode = mode ? mode.toUpperCase() : "UPI";
+                } else {
+                    order.paymentMode = "N/A";
+                }
+                localStorage.setItem('BookOrdersDB', JSON.stringify(BookOrdersDB));
+                renderTable();
+            }
+        }
+
+        // UPDATERS
+        function updateShippingStatus(id, targetStatus) {
+            let order = BookOrdersDB.find(o => o.id === id);
+            if(order) {
+                order.shippingStatus = targetStatus;
+                localStorage.setItem('BookOrdersDB', JSON.stringify(BookOrdersDB));
+                renderTable();
+            }
+        }
+
+        function updateAWB(id, awbVal) {
+            let order = BookOrdersDB.find(o => o.id === id);
+            if(order) {
+                order.awb = awbVal.toUpperCase().trim();
+                localStorage.setItem('BookOrdersDB', JSON.stringify(BookOrdersDB));
+                renderTable();
+            }
+        }
+
+        function deleteOrder(id) {
+            if(confirm("CONFIRM COMMAND: REMOVE DATA OBJECT PERMANENTLY?")) {
+                BookOrdersDB = BookOrdersDB.filter(o => o.id !== id);
+                localStorage.setItem('BookOrdersDB', JSON.stringify(BookOrdersDB));
+                renderTable();
+            }
+        }
+
+        // CSV STRUCTURAL CONVERSION PARSERS & DOWNLOAD TEMPLATE
+        const systemHeaders = ["DATE", "NAME", "HOUSE_NAME_PLACE", "POST_OFFICE", "DISTRICT", "STATE", "PINCODE", "PHONE", "WHATSAPP", "QUANTITY", "PAYMENT_STATUS", "PAYMENT_MODE", "DELIVERY_MODE"];
+
+        function downloadCSVTemplate() {
+            let dummyData = "2026-05-25,MOHAMMED KHAN,ROYAL GARDENS,CAMPUS P.O.,PALAKKAD,KERALA,678001,9876543210,9876543210,2,PAID,UPI,SHIPPING";
+            let outString = systemHeaders.join(",") + "\n" + dummyData;
+            let blob = new Blob([outString], {type: 'text/csv;charset=utf-8;'});
+            let url = URL.createObjectURL(blob);
+            let link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "BOOK_ORDERS_TEMPLATE.csv");
+            link.click();
+        }
+
+        function processCSVUpload() {
+            const input = document.getElementById('csvFileInput');
+            if(!input.files.length) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const rows = text.split('\n').map(row => row.trim()).filter(row => row.length > 0);
+                if(rows.length <= 1) { alert("NO SUBSTANTIVE RECORDS DETECTED IN CSV!"); return; }
+
+                let entriesAdded = 0;
+                for(let i=1; i<rows.length; i++) {
+                    let cols = rows[i].split(',').map(c => c.trim().toUpperCase());
+                    if(cols.length < systemHeaders.length) continue;
+
+                    let qty = parseInt(cols[9]) || 1;
+                    let amt = qty * 499;
+
+                    let importedOrder = {
+                        id: 'ORD' + (Date.now() + i),
+                        date: cols[0],
+                        name: cols[1],
+                        houseNamePlace: cols[2],
+                        postOffice: cols[3],
+                        district: cols[4],
+                        state: cols[5],
+                        pincode: cols[6],
+                        phone: cols[7],
+                        whatsapp: cols[8],
+                        qty: qty,
+                        amount: amt,
+                        paymentStatus: cols[10],
+                        paymentMode: cols[11] || 'N/A',
+                        deliveryMode: cols[12],
+                        shippingStatus: cols[12] === 'SHIPPING' ? 'ORDER PLACED' : 'NOT APPLICABLE',
+                        awb: ''
+                    };
+                    BookOrdersDB.push(importedOrder);
+                    entriesAdded++;
+                }
+                localStorage.setItem('BookOrdersDB', JSON.stringify(BookOrdersDB));
+                renderTable();
+                alert(`SUCCESSFULLY INGESTED ${entriesAdded} RECORDS FROM CSV PACK.`);
+                input.value = '';
+                switchTab('data-management');
+            };
+            reader.readAsText(input.files[0]);
+        }
+
+        // DATA MATRICES CONVERSION GENERATION DOWNLOADS
+        function exportData(type) {
+            if(BookOrdersDB.length === 0) { alert("NO LOCAL DATA TO EXPORT!"); return; }
+
+            if(type === 'csv') {
+                let csvLines = [systemHeaders.join(",")];
+                BookOrdersDB.forEach(o => {
+                    let line = [o.date, o.name, o.houseNamePlace, o.postOffice, o.district, o.state, o.pincode, o.phone, o.whatsapp, o.qty, o.paymentStatus, o.paymentMode, o.deliveryMode];
+                    csvLines.push(line.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","));
+                });
+                let blob = new Blob([csvLines.join("\n")], {type: 'text/csv;charset=utf-8;'});
+                let link = document.createElement("a");
+                link.setAttribute("href", URL.createObjectURL(blob));
+                link.setAttribute("download", `ORDER_LEDGER_${Date.now()}.csv`);
+                link.click();
+            } 
+            else if(type === 'pdf') {
+                const { jsPDF } = window.jspdf;
+                let doc = new jsPDF('l', 'mm', 'a4');
+                
+                doc.setFont("Helvetica", "bold");
+                doc.setFontSize(18);
+                doc.setTextColor(79, 70, 229);
+                doc.text("SYSTEM ORDER LOG LEDGER - ORDER ENGINE BY BASITH PARAVOOR", 14, 18);
+                
+                doc.setFontSize(8);
+                doc.setFont("Helvetica", "normal");
+                doc.setTextColor(100, 116, 139);
+                doc.text(`SYSTEM RUN TIMESTAMP: ${new Date().toISOString().toUpperCase()} | SYSTEM BRANDING: CLUBAD`, 14, 24);
+
+                let headers = [["ID", "DATE", "CUSTOMER NAME", "SHIPPING ADDRESS MAP", "QTY", "TOTAL", "PAY STATUS", "SHIPPING STATUS", "AWB LINK"]];
+                let rows = [];
+                
+                BookOrdersDB.forEach(o => {
+                    rows.push([
+                        o.id, o.date, o.name,
+                        `${o.houseNamePlace}, ${o.postOffice}, ${o.district}, ${o.state} - ${o.pincode}`,
+                        o.qty, `INR ${o.amount}`, o.paymentStatus, o.shippingStatus, o.awb || 'N/A'
+                    ]);
+                });
+
+                doc.autoTable({
+                    startY: 28,
+                    head: headers,
+                    body: rows,
+                    theme: 'striped',
+                    headStyles: { fillColor: [79, 70, 229], fontSize: 8, fontStyle: 'bold' },
+                    bodyStyles: { fontSize: 7, textColor: [51, 65, 85] },
+                    alternateRowStyles: { fillColor: [248, 250, 252] },
+                    columnStyles: { 3: { cellWidth: 70 } }
+                });
+
+                doc.save(`ORDER_LEDGER_${Date.now()}.pdf`);
+            }
+        }
+    </script>
+</body>
+</html>
